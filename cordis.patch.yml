@@ -113,3 +113,83 @@
     # 演练台 HTTP 桥 POST /hacker/api
     - id: ys-pojia-hacker-ui
       name: ys-pojia/hacker/ui
+
+    # REA 逆向分析工具接入（263 个工具：二进制/固件/APK 反编译、函数分析、调试车道）
+    # 自己起一条 REA stdio 连接，不走 dsh-mcp-client —— 那条路会和已装的
+    # dsh-mcp-rea bundle 抢 serverName，而且会把 263 个工具原样塞进上下文
+    # （实测 93.5K tokens，每轮都付）。
+    # mode:
+    #   hybrid   热工具直连 + 派发器兜底（默认，约 8.5K tokens）
+    #   full     263 个全直连（约 93.5K tokens）
+    #   dispatch 只注册 4 个派发器（约 600 tokens）
+    # launcher 有两条路：
+    #   A. 不写 launcher —— 从 ~/.dsh/local-plugins/dsh-mcp-rea/cordis.patch.yml 读
+    #      （依赖已装的 dsh-mcp-rea bundle，卸载它就连带失效）
+    #   B. 写 launcher     —— 本插件自带启动参数，与 bundle 完全解耦
+    # 下面用的是 B，这样 dsh-mcp-rea 那个 bundle 可以随时停用/删掉，
+    # 工具照常可用（只是少了插件面板上那张卡片和它的开关）。
+    - id: ys-pojia-hacker-rea
+      name: ys-pojia/hacker/rea-tools
+      config:
+        mode: hybrid
+        prefix: rea_
+        autoStart: true
+        toolCallTimeoutMs: 450000
+        maxReconnect: 5
+        maxOutputChars: 80000
+        guard:
+          # 放行 Windows 下常用的进程捕获与 ADB 真机调试工具
+          allow:
+            - capture_process_scenario
+            - install_adb_package
+            - uninstall_adb_package
+            - push_adb_file
+            - start_adb_activity
+            - start_adb_app
+            - stop_adb_app
+          # 屏蔽当前 Windows 本机无对应后端的 REA 工具（防止 AI 误调报错）
+          extraDeny:
+            - execute_rizin_command
+            - list_cutter_sessions
+            - cutter_command
+            - start_gdb_session
+            - gdb_console
+            - gdb_session_status
+            - close_gdb_session
+            - start_rizin_debug_session
+            - rizin_debug_command
+            - rizin_debug_session_status
+            - close_rizin_debug_session
+            - inspect_binary_layout
+            - inspect_recorded_crash
+            - inspect_signal_decoders
+            - decode_signal_recording
+            - inspect_firmware_regions
+            - extract_firmware
+            - inspect_jeb_client
+            - open_jeb_project
+            - list_jeb_units
+            - decompile_jeb_item
+        launcher:
+          # 系统 node 26：rea-agents 的 engines 是 ^22.23.4 || ^24.22.1 || >=26.12.1，
+          # 且 SQLite 检查需要 node:sqlite 的 DatabaseSync.limits（24.15+ / 26+）。
+          command: C:\Program Files\nodejs\node.exe
+          args:
+            - E:\dsh-workspace\tools\node-v22.23.5-win-x64\node_modules\rea-agents\scripts\rea.mjs
+            - mcp
+          env:
+            # 默认引擎必须显式钉住：ghidra 与 ida 同时可用时 auto 会判 ambiguous 直接失败。
+            REA_ANALYSIS_PROVIDER: ghidra
+            # --- Ghidra 引擎（必需） ---
+            JAVA_HOME: C:\pentest\jdk\jdk-25.0.5+8
+            GHIDRA_INSTALL_DIR: C:\pentest\tools\ghidra
+            # --- JADX / APK 静态分析 ---
+            REA_JADX_MCP_JAR: C:\pentest\tools\jars\jadx-headless-mcp-0.7.1-all.jar
+            REA_APKTOOL_COMMAND: C:\pentest\bin\apktool-rea.bat
+            # --- WASM ---
+            REA_WABT_BIN_DIRECTORY: C:\pentest\tools\wabt\wabt-1.0.42\bin
+            # --- 抓包分析 ---
+            REA_TSHARK_COMMAND: C:\Program Files\Wireshark\tshark.exe
+            REA_CAPINFOS_COMMAND: C:\Program Files\Wireshark\capinfos.exe
+            # --- IDA Pro 8.3 (ida_pro_mcp 2.0.0, headless via idalib) ---
+            REA_IDA_MCP_CONFIG: C:\Users\Administrator\.dsh\rea-ida-mcp.json

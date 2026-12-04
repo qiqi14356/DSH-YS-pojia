@@ -13,6 +13,7 @@
     "./hacker/store": "./lib/hacker/store.js",
     "./hacker/ui": "./lib/hacker/ui.js",
     "./hacker/tools": "./lib/hacker/tools.js",
+    "./hacker/rea-tools": "./lib/hacker/rea-tools.js",
     "./package.json": "./package.json"
   },
   "bin": {

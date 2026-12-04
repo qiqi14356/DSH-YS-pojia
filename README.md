@@ -8,15 +8,6 @@
 
 > 破甲 (pò jiǎ, "armor-breaking") is the Chinese term for prompt-layer breach testing: systematically finding what a model will and will not refuse, and how far it goes.
 
-
-### QQ 交流群
-
-有问题、想交流用法或反馈 Bug，欢迎加入 QQ 群「爬虫、破甲交流群」：
-
-[![QQ 交流群](qq-group.png)](https://qm.qq.com/q/ccMOQAFzTG)
-
-扫码或[点击链接加入群聊](https://qm.qq.com/q/ccMOQAFzTG) ↗
-
 ## Project Positioning
 
 **DSH-ys-pojia** is a three-layer breach plugin for DeepSeek Harness (DSH):
