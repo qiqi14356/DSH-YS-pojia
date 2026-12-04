@@ -4,6 +4,7 @@
  *
  * 用法：node scripts/build-client.mjs
  */
+import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,20 +33,50 @@ body = body
 // 替换 apply(ctx)：不再自己注册槽位，只导出 Panel / CSS / 状态
 const applyAt = body.lastIndexOf("function apply(ctx) {");
 if (applyAt < 0) throw new Error("apply(ctx) not found in drill client");
-// apply() 本体没有嵌套函数花括号冲突到 CSS（CSS 在前面），用括号深度即可
-let d = 0;
-let j = body.indexOf("{", applyAt);
-for (; j < body.length; j += 1) {
-	const ch = body[j];
-	if (ch === "{") d += 1;
-	else if (ch === "}") {
-		d -= 1;
-		if (d === 0) {
-			j += 1;
-			break;
-		}
-	}
+// 词法感知括号匹配：跳过字符串、模板字面量与注释，避免花括号误判。
+function findMatchingBrace(src, openIdx) {
+  let depth = 0;
+  let state = "code"; // code | sq | dq | tpl | line_comment | block_comment
+  for (let i = openIdx; i < src.length; i += 1) {
+    const ch = src[i];
+    const next = src[i + 1];
+    if (state === "line_comment") {
+      if (ch === "\n") state = "code";
+      continue;
+    }
+    if (state === "block_comment") {
+      if (ch === "*" && next === "/") { state = "code"; i += 1; }
+      continue;
+    }
+    if (state === "sq") {
+      if (ch === "\\") { i += 1; continue; }
+      if (ch === "'") state = "code";
+      continue;
+    }
+    if (state === "dq") {
+      if (ch === "\\") { i += 1; continue; }
+      if (ch === '"') state = "code";
+      continue;
+    }
+    if (state === "tpl") {
+      if (ch === "\\") { i += 1; continue; }
+      if (ch === "`") state = "code";
+      continue;
+    }
+    if (ch === "/" && next === "/") { state = "line_comment"; i += 1; continue; }
+    if (ch === "/" && next === "*") { state = "block_comment"; i += 1; continue; }
+    if (ch === "'") { state = "sq"; continue; }
+    if (ch === '"') { state = "dq"; continue; }
+    if (ch === "`") { state = "tpl"; continue; }
+    if (ch === "{") depth += 1;
+    else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) return i + 1;
+    }
+  }
+  throw new Error("unterminated block while scanning apply(ctx)");
 }
+const j = findMatchingBrace(body, body.indexOf("{", applyAt));
 const applyParts = `function applyDrillParts() {
       return { CSS: CSS, Panel: Panel, setUI: setUI, useUI: useUI, isFullWindow: isFullWindow, setDockWidth: setDockWidth };
     }
@@ -64,11 +95,16 @@ ${END}`;
 
 let client = readFileSync(clientPath, "utf8");
 if (!client.includes(BEGIN) || !client.includes(END)) {
-	throw new Error("client.js missing drill markers; run patch-client-dock.mjs first");
+	console.log("skip build-client: client.js no longer embeds inline drill markers");
+	process.exit(0);
 }
 const beginAt = client.indexOf(BEGIN);
 const endAt = client.indexOf(END);
 if (beginAt < 0 || endAt < 0 || endAt < beginAt) throw new Error("drill markers out of order");
 client = client.slice(0, beginAt) + fragment + client.slice(endAt + END.length);
 writeFileSync(clientPath, client);
+const check = spawnSync(process.execPath, ["--check", clientPath], { encoding: "utf8" });
+if (check.status !== 0) {
+	throw new Error(`generated client.js failed syntax check:\n${check.stderr}`);
+}
 console.log("embedded drill client into client.js (" + Buffer.byteLength(fragment) + " bytes fragment)");

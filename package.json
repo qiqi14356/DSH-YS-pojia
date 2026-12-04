@@ -35,8 +35,11 @@
   ],
   "scripts": {
     "embed-prompt": "node scripts/embed-default-prompt.mjs",
+    "embed-prompt:check": "node scripts/embed-default-prompt.mjs --check",
     "build:client": "node scripts/build-client.mjs",
-    "verify:all": "node scripts/embed-default-prompt.mjs && node scripts/ensure-profile-bundle.mjs",
+    "check:patches": "node scripts/check-host-patches.mjs",
+    "test:baseline": "node scripts/test-baseline.mjs",
+    "verify:all": "node scripts/embed-default-prompt.mjs --check && node scripts/ensure-profile-bundle.mjs && node scripts/test-baseline.mjs",
     "deploy": "node scripts/deploy.mjs deploy",
     "backup": "node scripts/deploy.mjs backup",
     "restore": "node scripts/deploy.mjs restore",

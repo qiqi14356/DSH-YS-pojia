@@ -97,6 +97,7 @@
         anchorMode: auto
         subagentControl: true
         userRules: true
+        promptAssemblyMode: layered
 
     # 演练台：预设 + 技能落地（本插件 lib/hacker）
     - id: ys-pojia-hacker

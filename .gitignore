@@ -2,7 +2,10 @@
 *.log
 *.bak
 *.bak-*
+*.fixbak-*
 *.tmp
+__pycache__/
+*.pyc
 
 # Runtime / user data
 gateway-endpoint.json
