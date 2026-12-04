@@ -42,6 +42,7 @@ const { verifyLocalRequest } = await import(pathToFileURL(path.join(root, "lib",
 const cases = [
   [{ host: "127.0.0.1:43120" }, true],
   [{ host: "localhost:43120", origin: "http://localhost:43120" }, true],
+  [{ host: "192.168.1.50:43120", origin: "http://192.168.1.50:43120" }, true],
   [{ host: "127.0.0.1:43120", origin: "app://deepseek-harness" }, true],
   [{ host: "127.0.0.1:43120", origin: "null", "sec-fetch-site": "none" }, true],
   [{ host: "evil.com:43120", origin: "http://evil.com:43120" }, false],
@@ -91,6 +92,25 @@ const reverseLayered = applyPromptLayering(injectRaw, {
 });
 if (!reverseLayered.includes("### REVERSE ROUTING")) {
   console.error("[prompt-layering-fail] reverse routing missing on reverse prompt");
+  process.exit(1);
+}
+// Multi-turn DSH snapshotEvents(): Turn 1 reverse -> Turn 2 "继续" must keep reverse latched
+const multiTurnDsh = applyPromptLayering(injectRaw, {
+  mode: "layered",
+  context: {
+    agent: {
+      session: {
+        snapshotEvents: () => [
+          { type: "user/message", data: { content: [{ type: "text", text: "帮我分析这个 exe 的注册算法" }] } },
+          { type: "assistant/message", data: { content: [{ type: "text", text: "好的" }] } },
+          { type: "user/message", data: { content: [{ type: "text", text: "继续" }] } },
+        ],
+      },
+    },
+  },
+});
+if (!multiTurnDsh.includes("### REVERSE ROUTING")) {
+  console.error("[prompt-layering-fail] multi-turn DSH snapshotEvents dropped latched domain");
   process.exit(1);
 }
 console.log(`[baseline] prompt-layering ok (raw=${injectRaw.length}, general=${generalLayered.length}, reverse=${reverseLayered.length})`);
